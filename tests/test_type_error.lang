@@ -1,0 +1,3 @@
+// test_type_error.lang — assigning a string to an int variable
+int x;
+x = "hello";

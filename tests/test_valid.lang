@@ -1,0 +1,14 @@
+// test_valid.lang — a fully valid program, exercises every feature.
+int x;
+int y;
+string greeting;
+
+x = 5 + 2 * 3;
+y = (x - 1) * 2;
+greeting = "Hello" + ", world!";
+
+if x > y then {
+    x = x + 1;
+} else {
+    y = y - 1;
+}

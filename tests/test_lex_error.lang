@@ -1,0 +1,3 @@
+// test_lex_error.lang — illegal character '@'
+int x;
+x = 5 @ 2;

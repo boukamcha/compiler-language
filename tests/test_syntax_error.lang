@@ -1,0 +1,4 @@
+// test_syntax_error.lang — missing semicolon after assignment
+int x;
+x = 5 + 2
+int y;

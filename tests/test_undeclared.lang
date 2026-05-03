@@ -1,0 +1,4 @@
+// test_undeclared.lang — using a variable that was never declared
+int x;
+x = 5;
+y = x + 1;

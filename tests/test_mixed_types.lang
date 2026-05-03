@@ -1,0 +1,6 @@
+// test_mixed_types.lang — adding an int to a string
+int x;
+string s;
+x = 5;
+s = "hello";
+s = s + x;
