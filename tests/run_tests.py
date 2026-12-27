@@ -17,6 +17,9 @@ from semantic import SemanticAnalyzer, SemanticError
 # Each entry: (filename, expected_outcome)
 EXPECTATIONS = [
     ('test_valid.lang',        'success'),
+    ('test_if_only.lang',      'success'),
+    ('test_nested_if.lang',    'success'),
+    ('test_precedence.lang',   'success'),
     ('test_lex_error.lang',    'lex'),
     ('test_syntax_error.lang', 'syntax'),
     ('test_type_error.lang',   'semantic'),

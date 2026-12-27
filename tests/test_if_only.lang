@@ -1,0 +1,7 @@
+// test_if_only.lang -- tests an if statement without an else block.
+int a;
+a = 10;
+
+if a > 5 then {
+    a = 20;
+}

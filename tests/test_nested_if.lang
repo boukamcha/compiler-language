@@ -1,0 +1,15 @@
+// test_nested_if.lang -- tests a nested if-else statement.
+int x;
+int y;
+x = 10;
+y = 5;
+
+if x > y then {
+    if x == 10 then {
+        y = 1;
+    } else {
+        y = 2;
+    }
+} else {
+    y = 3;
+}

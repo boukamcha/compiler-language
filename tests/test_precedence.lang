@@ -1,0 +1,5 @@
+// test_precedence.lang -- tests operator precedence.
+int a;
+int b;
+a = 1 + 2 * 3;  // should be 7
+b = (1 + 2) * 3; // should be 9
