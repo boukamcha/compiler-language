@@ -29,12 +29,16 @@ EXPECTATIONS = [
     ('test_mixed_types.lang',  'semantic'),
     ('test_print_syntax_error.lang', 'syntax'),
     ('test_print_undeclared.lang',   'semantic'),
+    ('test_while.lang',              'success'),
+    ('test_while_syntax_error.lang', 'syntax'),
+    ('test_while_scope.lang',        'semantic'),
 ]
 
 # Each entry: (filename, printed values, runtime error message or None)
 RUN_EXPECTATIONS = [
     ('test_print.lang', [5, 11, 'Hello Alice', 'big'], None),
     ('test_run.lang', [14, 20, 3, -3, 'else', 2, 1, 'equal'], None),
+    ('test_while.lang', [1, 2, 3, 'never ran', 120, 11, 12, 21, 22, 1, 1], None),
     ('test_run_div_zero.lang', ['before'], 'Line 4: division by zero'),
     ('test_run_no_value.lang', [], "Line 2: variable 'x' has no value yet"),
 ]

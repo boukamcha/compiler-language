@@ -87,6 +87,27 @@ class IfStatement(Node):
         return '\n'.join(out)
 
 
+class WhileStatement(Node):
+    """while cond { ... }"""
+    def __init__(self, condition, body, line=None):
+        self.condition = condition
+        self.body = body                  # list[Node]
+        self.line = line
+
+    def __repr__(self):
+        return "WhileStatement"
+
+    def pretty(self, indent=0):
+        pad = '  ' * indent
+        out = [f"{pad}WhileStatement"]
+        out.append(f"{pad}  Condition:")
+        out.append(self.condition.pretty(indent + 2))
+        out.append(f"{pad}  Body:")
+        for s in self.body:
+            out.append(s.pretty(indent + 2))
+        return '\n'.join(out)
+
+
 class PrintStatement(Node):
     """print expr;"""
     def __init__(self, expression, line=None):

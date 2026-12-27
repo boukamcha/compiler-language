@@ -35,6 +35,9 @@ compiler/
 │   ├── test_run.lang         # checks printed results
 │   ├── test_run_div_zero.lang # runtime error: division by zero
 │   ├── test_run_no_value.lang # runtime error: variable without a value
+│   ├── test_while.lang       # counting, factorial, nested loops, scope
+│   ├── test_while_syntax_error.lang # loop without a condition
+│   ├── test_while_scope.lang # loop variable used after the loop
 │   └── run_tests.py           # automated runner
 └── README.md
 ```
@@ -66,6 +69,7 @@ python tests/run_tests.py
 - **String concatenation** — `"hello" + " world"`
 - **Conditionals** — `if x > 10 then { ... } else { ... }`
 - **Comparisons** — `>`, `<`, `==`, `!=`, `>=`, `<=`
+- **Loops** — `while x <= 10 { ... }`
 - **Print** — `print x + 1;`, `print "hello";`
 - **Comments** — `// rest of line`
 
@@ -75,13 +79,14 @@ python tests/run_tests.py
 <program>      ::= <statement>*
 
 <statement>    ::= <declaration> | <assignment> | <if_statement>
-                 | <print_statement>
+                 | <print_statement> | <while_statement>
 <declaration>  ::= <type> <id> ";"
 <type>         ::= "int" | "string"
 <assignment>   ::= <id> "=" <expression> ";"
 <if_statement> ::= "if" <condition> "then" "{" <statement>* "}"
                    ( "else" "{" <statement>* "}" )?
 <print_statement> ::= "print" <expression> ";"
+<while_statement> ::= "while" <condition> "{" <statement>* "}"
 
 <condition>    ::= <expression> <comp_op> <expression>
 <comp_op>      ::= ">" | "<" | "==" | "!=" | ">=" | "<="
@@ -101,4 +106,4 @@ python tests/run_tests.py
 * The parser is hand-written recursive descent, which makes the relationship
   between grammar rules and code very clear.
 * The semantic analyzer uses a stack of scopes so variables declared inside
-  an `if`/`else` block do not leak to the outer scope.
+  an `if`/`else` or `while` block do not leak to the outer scope.

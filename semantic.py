@@ -17,6 +17,7 @@ It does not modify the AST; it only collects errors (and a symbol table).
 
 from ast_nodes import (
     Program, Declaration, Assignment, IfStatement, PrintStatement,
+    WhileStatement,
     BinaryOp, Identifier, Number, StringLiteral,
 )
 
@@ -27,7 +28,7 @@ class SemanticError(Exception):
 
 
 # ---------------------------------------------------------------------------
-# Symbol table — supports nested scopes (used for if/else blocks).
+# Symbol table — supports nested scopes (used for if/else and while blocks).
 # ---------------------------------------------------------------------------
 class SymbolTable:
     def __init__(self):
@@ -123,16 +124,24 @@ class SemanticAnalyzer:
             self.errors.append(
                 f"Line {node.line}: condition of 'if' must be a comparison"
             )
+        self._visit_block(node.then_branch)
+        if node.else_branch:
+            self._visit_block(node.else_branch)
+
+    def _visit_WhileStatement(self, node: WhileStatement):
+        cond_type = self._visit(node.condition)
+        if cond_type is not None and cond_type != 'bool':
+            self.errors.append(
+                f"Line {node.line}: condition of 'while' must be a comparison"
+            )
+        self._visit_block(node.body)
+
+    def _visit_block(self, statements):
         # nested scope so variables declared inside the block don't leak out
         self.symbols.enter_scope()
-        for s in node.then_branch:
+        for s in statements:
             self._visit(s)
         self.symbols.exit_scope()
-        if node.else_branch:
-            self.symbols.enter_scope()
-            for s in node.else_branch:
-                self._visit(s)
-            self.symbols.exit_scope()
 
     def _visit_PrintStatement(self, node: PrintStatement):
         # int and string are both printable, so only the expression itself

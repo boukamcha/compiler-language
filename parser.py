@@ -16,6 +16,7 @@ Grammar (BNF) — combines the language features described in 2.1
                  | <assignment>
                  | <if_statement>
                  | <print_statement>
+                 | <while_statement>
 
 <declaration>  ::= <type> <id> ";"
 <type>         ::= "int" | "string"
@@ -26,6 +27,8 @@ Grammar (BNF) — combines the language features described in 2.1
                    ( "else" "{" <statement>* "}" )?
 
 <print_statement> ::= "print" <expression> ";"
+
+<while_statement> ::= "while" <condition> "{" <statement>* "}"
 
 <condition>    ::= <expression> <comp_op> <expression>
 <comp_op>      ::= ">" | "<" | "==" | "!=" | ">=" | "<="
@@ -40,6 +43,7 @@ Grammar (BNF) — combines the language features described in 2.1
 
 from ast_nodes import (
     Program, Declaration, Assignment, IfStatement, PrintStatement,
+    WhileStatement,
     BinaryOp, Identifier, Number, StringLiteral,
 )
 
@@ -115,6 +119,10 @@ class Parser:
         if tok.type == 'KW' and tok.value == 'print':
             return self._print_statement()
 
+        # while-statement
+        if tok.type == 'KW' and tok.value == 'while':
+            return self._while_statement()
+
         # assignment: id = expr ;
         if tok.type == 'ID':
             return self._assignment()
@@ -141,22 +149,29 @@ class Parser:
         if_tok = self._advance()                      # 'if'
         condition = self._condition()
         self._expect('KW', 'then')
-        self._expect('OP', '{')
-        then_branch = []
-        while not self._check('OP', '}'):
-            then_branch.append(self._statement())
-        self._expect('OP', '}')
+        then_branch = self._block()
 
         else_branch = None
         if self._check('KW', 'else'):
             self._advance()                           # 'else'
-            self._expect('OP', '{')
-            else_branch = []
-            while not self._check('OP', '}'):
-                else_branch.append(self._statement())
-            self._expect('OP', '}')
+            else_branch = self._block()
 
         return IfStatement(condition, then_branch, else_branch, line=if_tok.line)
+
+    def _while_statement(self):
+        while_tok = self._advance()                   # 'while'
+        condition = self._condition()
+        body = self._block()
+        return WhileStatement(condition, body, line=while_tok.line)
+
+    def _block(self):
+        """Parse '{' statement* '}' and return the list of statements."""
+        self._expect('OP', '{')
+        statements = []
+        while not self._check('OP', '}'):
+            statements.append(self._statement())
+        self._expect('OP', '}')
+        return statements
 
     def _print_statement(self):
         print_tok = self._advance()                   # 'print'

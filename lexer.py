@@ -4,7 +4,7 @@ Milestone 1 — Lexical Analyzer (Scanner)
 Reads raw source code and produces a stream of tokens.
 
 Token types:
-    KW      — keywords  (int, string, if, then, else, print)
+    KW      — keywords  (int, string, if, then, else, print, while)
     ID      — identifiers (variable names)
     NUM     — integer literals
     STR     — string literals
@@ -57,7 +57,7 @@ class LexerError(Exception):
 class Lexer:
     """Converts a source string into a list of Tokens."""
 
-    KEYWORDS = {'int', 'string', 'if', 'then', 'else', 'print'}
+    KEYWORDS = {'int', 'string', 'if', 'then', 'else', 'print', 'while'}
 
     # Order matters: COMMENT before OP (so // beats /), longer operators
     # (==, !=, >=, <=) before single-char ones.

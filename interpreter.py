@@ -18,6 +18,7 @@ Only problems that depend on runtime values are reported here:
 
 from ast_nodes import (
     Program, Declaration, Assignment, IfStatement, PrintStatement,
+    WhileStatement,
     BinaryOp, Identifier, Number, StringLiteral,
 )
 
@@ -97,6 +98,11 @@ class Interpreter:
             self._exec_block(node.then_branch)
         elif node.else_branch:
             self._exec_block(node.else_branch)
+
+    def _exec_WhileStatement(self, node: WhileStatement):
+        # the condition is evaluated again before every iteration
+        while self._eval(node.condition):
+            self._exec_block(node.body)
 
     def _exec_block(self, statements):
         """Run the statements of a { ... } block in their own scope."""

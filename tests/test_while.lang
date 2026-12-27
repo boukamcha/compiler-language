@@ -1,0 +1,45 @@
+// counting
+int i;
+i = 1;
+while i <= 3 {
+    print i;
+    i = i + 1;
+}
+
+// condition is false from the start, so the body never runs
+while i < 0 { print "wrong"; }
+print "never ran";
+
+// factorial of 5
+int n;
+int result;
+n = 5;
+result = 1;
+while n > 1 {
+    result = result * n;
+    n = n - 1;
+}
+print result;
+
+// nested loops
+int row;
+row = 1;
+while row <= 2 {
+    int col;
+    col = 1;
+    while col <= 2 {
+        print row * 10 + col;
+        col = col + 1;
+    }
+    row = row + 1;
+}
+
+// a variable declared in the body is new in every iteration
+i = 0;
+while i < 2 {
+    int fresh;
+    fresh = 0;
+    fresh = fresh + 1;
+    print fresh;
+    i = i + 1;
+}
