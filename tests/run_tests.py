@@ -1,6 +1,6 @@
 """
 Automated test runner — verifies that each test file fails (or succeeds)
-at the expected compiler stage.
+at the expected compiler stage, and that programs print the right output.
 """
 
 import os
@@ -12,6 +12,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..'))
 from lexer import Lexer, LexerError
 from parser import Parser, ParserError
 from semantic import SemanticAnalyzer, SemanticError
+from interpreter import Interpreter, RuntimeErrorInProgram
 
 
 # Each entry: (filename, expected_outcome)
@@ -20,12 +21,35 @@ EXPECTATIONS = [
     ('test_if_only.lang',      'success'),
     ('test_nested_if.lang',    'success'),
     ('test_precedence.lang',   'success'),
+    ('test_print.lang',        'success'),
     ('test_lex_error.lang',    'lex'),
     ('test_syntax_error.lang', 'syntax'),
     ('test_type_error.lang',   'semantic'),
     ('test_undeclared.lang',   'semantic'),
     ('test_mixed_types.lang',  'semantic'),
+    ('test_print_syntax_error.lang', 'syntax'),
+    ('test_print_undeclared.lang',   'semantic'),
 ]
+
+# Each entry: (filename, printed values, runtime error message or None)
+RUN_EXPECTATIONS = [
+    ('test_print.lang', [5, 11, 'Hello Alice', 'big'], None),
+    ('test_run.lang', [14, 20, 3, -3, 'else', 2, 1, 'equal'], None),
+    ('test_run_div_zero.lang', ['before'], 'Line 4: division by zero'),
+    ('test_run_no_value.lang', [], "Line 2: variable 'x' has no value yet"),
+]
+
+
+def run_program(source):
+    """Run a valid program; return (printed values, runtime error or None)."""
+    tree = Parser(Lexer().tokenize(source)).parse()
+    SemanticAnalyzer().analyze(tree)
+    printed = []
+    try:
+        Interpreter(output=printed.append).run(tree)
+    except RuntimeErrorInProgram as exc:
+        return printed, str(exc)
+    return printed, None
 
 
 def compile_pipeline(source):
@@ -60,6 +84,20 @@ def main():
         if ok:
             passed += 1
         else:
+            failed += 1
+
+    print("\nRunning programs:")
+    for fname, expected_output, expected_error in RUN_EXPECTATIONS:
+        with open(os.path.join(here, fname)) as f:
+            source = f.read()
+        actual = run_program(source)
+        if actual == (expected_output, expected_error):
+            print(f"  ✓ {fname}")
+            passed += 1
+        else:
+            print(f"  ✗ {fname}")
+            print(f"      expected: {(expected_output, expected_error)}")
+            print(f"      got:      {actual}")
             failed += 1
 
     print()

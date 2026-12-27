@@ -1,0 +1,18 @@
+int x;
+x = 2;
+print x + 3 * 4;
+print (x + 3) * 4;
+print 7 / 2;
+print (0 - 7) / 2;
+if x > 10 then { print "then"; } else { print "else"; }
+
+// a variable declared in a block hides the outer one, then disappears
+if x == 2 then {
+    print x;
+    int x;
+    x = 99;
+}
+// a block can change an outer variable
+if x == 2 then { x = x - 1; }
+print x;
+if "a" + "b" == "ab" then { print "equal"; }

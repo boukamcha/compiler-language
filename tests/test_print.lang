@@ -1,0 +1,12 @@
+int x;
+string name;
+x = 5;
+name = "Alice";
+print x;
+print x + 2 * 3;
+print "Hello " + name;
+if x > 3 then {
+    print "big";
+} else {
+    print "small";
+}

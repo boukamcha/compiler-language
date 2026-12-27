@@ -87,6 +87,22 @@ class IfStatement(Node):
         return '\n'.join(out)
 
 
+class PrintStatement(Node):
+    """print expr;"""
+    def __init__(self, expression, line=None):
+        self.expression = expression
+        self.line = line
+
+    def __repr__(self):
+        return "PrintStatement"
+
+    def pretty(self, indent=0):
+        pad = '  ' * indent
+        out = [f"{pad}PrintStatement"]
+        out.append(self.expression.pretty(indent + 1))
+        return '\n'.join(out)
+
+
 # ---------------------------------------------------------------------------
 # Expressions
 # ---------------------------------------------------------------------------

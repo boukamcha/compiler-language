@@ -16,7 +16,7 @@ It does not modify the AST; it only collects errors (and a symbol table).
 """
 
 from ast_nodes import (
-    Program, Declaration, Assignment, IfStatement,
+    Program, Declaration, Assignment, IfStatement, PrintStatement,
     BinaryOp, Identifier, Number, StringLiteral,
 )
 
@@ -133,6 +133,11 @@ class SemanticAnalyzer:
             for s in node.else_branch:
                 self._visit(s)
             self.symbols.exit_scope()
+
+    def _visit_PrintStatement(self, node: PrintStatement):
+        # int and string are both printable, so only the expression itself
+        # needs checking (undeclared variables, mixed types, ...)
+        self._visit(node.expression)
 
     # ---- expressions: each returns the type ('int', 'string', 'bool') -
     def _visit_Number(self, node: Number):

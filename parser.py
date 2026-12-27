@@ -15,6 +15,7 @@ Grammar (BNF) — combines the language features described in 2.1
 <statement>    ::= <declaration>
                  | <assignment>
                  | <if_statement>
+                 | <print_statement>
 
 <declaration>  ::= <type> <id> ";"
 <type>         ::= "int" | "string"
@@ -23,6 +24,8 @@ Grammar (BNF) — combines the language features described in 2.1
 
 <if_statement> ::= "if" <condition> "then" "{" <statement>* "}"
                    ( "else" "{" <statement>* "}" )?
+
+<print_statement> ::= "print" <expression> ";"
 
 <condition>    ::= <expression> <comp_op> <expression>
 <comp_op>      ::= ">" | "<" | "==" | "!=" | ">=" | "<="
@@ -36,7 +39,7 @@ Grammar (BNF) — combines the language features described in 2.1
 """
 
 from ast_nodes import (
-    Program, Declaration, Assignment, IfStatement,
+    Program, Declaration, Assignment, IfStatement, PrintStatement,
     BinaryOp, Identifier, Number, StringLiteral,
 )
 
@@ -108,6 +111,10 @@ class Parser:
         if tok.type == 'KW' and tok.value == 'if':
             return self._if_statement()
 
+        # print-statement: print expr ;
+        if tok.type == 'KW' and tok.value == 'print':
+            return self._print_statement()
+
         # assignment: id = expr ;
         if tok.type == 'ID':
             return self._assignment()
@@ -150,6 +157,12 @@ class Parser:
             self._expect('OP', '}')
 
         return IfStatement(condition, then_branch, else_branch, line=if_tok.line)
+
+    def _print_statement(self):
+        print_tok = self._advance()                   # 'print'
+        expr = self._expression()
+        self._expect('OP', ';')
+        return PrintStatement(expr, line=print_tok.line)
 
     # ----------------------------------------------------------- expressions
     def _condition(self):

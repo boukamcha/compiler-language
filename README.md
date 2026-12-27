@@ -8,6 +8,8 @@ Implements the three milestones from the project description:
 3. **Semantic Analysis** — symbol-table walker that checks declarations,
    scopes, and types.
 
+Valid programs are then executed by a tree-walking **interpreter**.
+
 ---
 
 ## Project layout
@@ -18,6 +20,7 @@ compiler/
 ├── ast_nodes.py     # AST node classes
 ├── parser.py        # Milestone 2 – recursive-descent parser
 ├── semantic.py      # Milestone 3 – type / scope checker
+├── interpreter.py   # runs the checked AST
 ├── main.py          # driver that runs the full pipeline
 ├── tests/
 │   ├── test_valid.lang        # exercises every feature
@@ -26,6 +29,12 @@ compiler/
 │   ├── test_type_error.lang   # string -> int
 │   ├── test_undeclared.lang   # use before declaration
 │   ├── test_mixed_types.lang  # string + int
+│   ├── test_print.lang       # print with ints and strings
+│   ├── test_print_syntax_error.lang # print with no expression
+│   ├── test_print_undeclared.lang   # print an undeclared variable
+│   ├── test_run.lang         # checks printed results
+│   ├── test_run_div_zero.lang # runtime error: division by zero
+│   ├── test_run_no_value.lang # runtime error: variable without a value
 │   └── run_tests.py           # automated runner
 └── README.md
 ```
@@ -33,13 +42,16 @@ compiler/
 ## Running
 
 ```bash
-# Compile a single program (full output)
+# Compile and run a single program (full output)
 python main.py tests/test_valid.lang
 
-# Show only the token list
+# Run a program and show only what it prints
+python main.py tests/test_print.lang --run
+
+# Show the tokens without running
 python main.py tests/test_valid.lang --tokens
 
-# Show only the AST
+# Show the AST without running
 python main.py tests/test_valid.lang --ast
 
 # Run the whole automated test suite
@@ -54,6 +66,7 @@ python tests/run_tests.py
 - **String concatenation** — `"hello" + " world"`
 - **Conditionals** — `if x > 10 then { ... } else { ... }`
 - **Comparisons** — `>`, `<`, `==`, `!=`, `>=`, `<=`
+- **Print** — `print x + 1;`, `print "hello";`
 - **Comments** — `// rest of line`
 
 ## Grammar
@@ -62,11 +75,13 @@ python tests/run_tests.py
 <program>      ::= <statement>*
 
 <statement>    ::= <declaration> | <assignment> | <if_statement>
+                 | <print_statement>
 <declaration>  ::= <type> <id> ";"
 <type>         ::= "int" | "string"
 <assignment>   ::= <id> "=" <expression> ";"
 <if_statement> ::= "if" <condition> "then" "{" <statement>* "}"
                    ( "else" "{" <statement>* "}" )?
+<print_statement> ::= "print" <expression> ";"
 
 <condition>    ::= <expression> <comp_op> <expression>
 <comp_op>      ::= ">" | "<" | "==" | "!=" | ">=" | "<="
@@ -78,6 +93,9 @@ python tests/run_tests.py
 
 ## Notes
 
+* Integer division drops the fraction: `7 / 2` is `3`, `(0 - 7) / 2` is `-3`.
+* Division by zero and reading a variable before it has a value stop the
+  program with a runtime error that gives the line number.
 * Pure Python 3 — no external dependencies.
 * The lexer uses a single combined regular expression with named groups.
 * The parser is hand-written recursive descent, which makes the relationship

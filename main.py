@@ -1,19 +1,22 @@
 """
-Compiler driver — runs all three milestones on a source file.
+Compiler driver — checks a source file with all three milestones, then runs it.
 
 Usage:
-    python main.py <source-file>           # full pipeline
-    python main.py <source-file> --tokens  # show tokens only
-    python main.py <source-file> --ast     # show AST only
+    python main.py <source-file>           # full pipeline, then run
+    python main.py <source-file> --run     # program output only
+    python main.py <source-file> --tokens  # show tokens, do not run
+    python main.py <source-file> --ast     # show AST, do not run
 """
 
 import sys
 from lexer import Lexer, LexerError
 from parser import Parser, ParserError
 from semantic import SemanticAnalyzer, SemanticError
+from interpreter import Interpreter, RuntimeErrorInProgram
 
 
-def compile_source(source: str, show_tokens=True, show_ast=True, show_symbols=True):
+def compile_source(source: str, show_tokens=True, show_ast=True, show_symbols=True,
+                   execute=True):
     print("=" * 60)
     print("STAGE 1 — Lexical Analysis")
     print("=" * 60)
@@ -56,6 +59,26 @@ def compile_source(source: str, show_tokens=True, show_ast=True, show_symbols=Tr
     print("\n" + "=" * 60)
     print(" Compilation succeeded ".center(60, "="))
     print("=" * 60)
+
+    if execute:
+        print("\nProgram output:")
+        try:
+            Interpreter().run(tree)
+        except RuntimeErrorInProgram as exc:
+            print(f"[RUNTIME ERROR] {exc}")
+            return False
+    return True
+
+
+def run_source(source: str):
+    """Check and run a program, showing only its own output (or the error)."""
+    try:
+        tree = Parser(Lexer().tokenize(source)).parse()
+        SemanticAnalyzer().analyze(tree)
+        Interpreter().run(tree)
+    except (LexerError, ParserError, SemanticError, RuntimeErrorInProgram) as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return False
     return True
 
 
@@ -69,8 +92,11 @@ def main():
     show_tokens = '--ast' not in flags  # if user just wants AST, hide tokens
     show_ast = '--tokens' not in flags  # if user just wants tokens, hide AST
 
-    with open(path) as f:
+    with open(path, encoding='utf-8') as f:
         source = f.read()
+
+    if '--run' in flags:
+        sys.exit(0 if run_source(source) else 1)
 
     print(f"\n>>> Compiling {path}\n")
     print("Source code:")
@@ -78,7 +104,9 @@ def main():
         print(f"  {i:3d} | {line}")
     print()
 
-    ok = compile_source(source, show_tokens=show_tokens, show_ast=show_ast)
+    execute = not flags & {'--tokens', '--ast'}
+    ok = compile_source(source, show_tokens=show_tokens, show_ast=show_ast,
+                        execute=execute)
     sys.exit(0 if ok else 1)
 
 
