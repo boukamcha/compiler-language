@@ -6,6 +6,7 @@ Usage:
     python main.py <source-file> --run     # program output only
     python main.py <source-file> --vm      # same, but run on the bytecode VM
     python main.py <source-file> --bytecode  # show bytecode, do not run
+    python main.py <source-file> --debug   # run step by step
     python main.py <source-file> --tokens  # show tokens, do not run
     python main.py <source-file> --ast     # show AST, do not run
 """
@@ -17,6 +18,7 @@ from semantic import SemanticAnalyzer, SemanticError
 from interpreter import Interpreter
 from codegen import compile_program
 from vm import VM
+from debugger import DebuggerConsole
 from runtime import RuntimeErrorInProgram
 
 
@@ -76,12 +78,14 @@ def compile_source(source: str, show_tokens=True, show_ast=True, show_symbols=Tr
 
 
 def run_source(source: str, mode='--run'):
-    """Check a program, then run it or show its bytecode, and nothing else."""
+    """Check a program, then run it, debug it or show its bytecode."""
     try:
         tree = Parser(Lexer().tokenize(source)).parse()
         SemanticAnalyzer().analyze(tree)
         if mode == '--bytecode':
             print(compile_program(tree).listing())
+        elif mode == '--debug':
+            return DebuggerConsole(source, compile_program(tree)).run()
         elif mode == '--vm':
             VM().run(compile_program(tree))
         else:
@@ -105,7 +109,7 @@ def main():
     with open(path, encoding='utf-8') as f:
         source = f.read()
 
-    for mode in ('--bytecode', '--vm', '--run'):
+    for mode in ('--bytecode', '--debug', '--vm', '--run'):
         if mode in flags:
             sys.exit(0 if run_source(source, mode) else 1)
 

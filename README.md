@@ -25,9 +25,12 @@ compiler/
 ├── interpreter.py   # runs the checked AST directly
 ├── codegen.py       # compiles the checked AST to bytecode
 ├── vm.py            # stack-based virtual machine that runs the bytecode
+├── debugger.py      # runs a program step by step, with breakpoints
 ├── runtime.py       # rules shared by the interpreter and the VM
 ├── benchmark.py     # times the interpreter against the VM
 ├── main.py          # driver that runs the full pipeline
+├── examples/
+│   └── average_bug.lang      # a program with a bug to find
 ├── tests/
 │   ├── test_valid.lang        # exercises every feature
 │   ├── test_lex_error.lang    # illegal character
@@ -50,6 +53,7 @@ compiler/
 │   ├── test_function_recursion.lang # runtime error: endless recursion
 │   ├── test_bytecode.lang    # checked against its exact bytecode
 │   ├── fuzz.py               # random programs, interpreter vs VM
+│   ├── test_debugger.py      # tests of the debugger
 │   └── run_tests.py           # automated runner
 └── README.md
 ```
@@ -69,6 +73,9 @@ python main.py tests/test_print.lang --vm
 # Show the bytecode without running
 python main.py tests/test_bytecode.lang --bytecode
 
+# Run step by step in the debugger
+python main.py examples/average_bug.lang --debug
+
 # Show the tokens without running
 python main.py tests/test_valid.lang --tokens
 
@@ -78,12 +85,42 @@ python main.py tests/test_valid.lang --ast
 # Run the whole automated test suite
 python tests/run_tests.py
 
+# Test the debugger
+python tests/test_debugger.py
+
 # Compare the interpreter and the VM on 1000 random programs
 python tests/fuzz.py
 
 # Time the interpreter against the VM
 python benchmark.py
 ```
+
+## Debugger
+
+`--debug` pauses before each statement and shows the variables, what changed
+and the active function calls:
+
+```
+(debug) n
+
+    10 | i = 0;
+    11 | while i < 5 {
+>   12 |     total = total + i * 10;
+    13 |     i = i + 1;
+    14 |     count = count - 1;
+  total = 0
+  count = 5
+  i = 0
+```
+
+| Command | Effect |
+|---|---|
+| `n` or Enter | run one statement, entering functions |
+| `o` | run one statement without stopping inside functions |
+| `u` | run until the current function returns |
+| `c` | run to the next breakpoint, a crash or the end |
+| `b 5` | add or remove a breakpoint on line 5 |
+| `l` / `h` / `q` | show the program / help / quit |
 
 ## Performance
 

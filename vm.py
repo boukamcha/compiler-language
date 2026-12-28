@@ -54,9 +54,19 @@ class VM:
         self.executed = 0                 # instructions run, for measurements
 
     def run(self, program: CompiledProgram):
+        self.start(program)
+        self.execute()
+
+    def start(self, program: CompiledProgram):
+        """Get ready to run a program, without running anything yet."""
+        self.program = program
+        self.frames.append(Frame(program.main))
+
+    def execute(self, single_step=False):
+        """Run to the end, or only one instruction (used by the debugger)."""
+        program = self.program
         stack = self.stack
-        frame = Frame(program.main)
-        self.frames.append(frame)
+        frame = self.frames[-1]
 
         while True:
             op, arg, line = frame.code.instructions[frame.pc]
@@ -127,3 +137,6 @@ class VM:
 
             else:
                 raise ValueError(f"unknown instruction {op!r}")
+
+            if single_step:
+                return

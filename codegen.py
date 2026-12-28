@@ -31,6 +31,8 @@ Variables have no names at run time. Each one gets a numbered slot here, so
 the VM never has to search for a variable by name.
 """
 
+from typing import NamedTuple, Optional
+
 from ast_nodes import (
     Program, Declaration, Assignment, IfStatement, PrintStatement,
     WhileStatement, FunctionDefinition, ReturnStatement, FunctionCall,
@@ -46,6 +48,12 @@ BINARY_OPCODES = {
 
 
 # ---------------------------------------------------------------------------
+class Stop(NamedTuple):
+    """Information for the debugger about the start of a statement."""
+    line: Optional[int]                   # None = end of the program
+    variables: dict                       # visible variables: name -> slot
+
+
 class CodeObject:
     """The instructions of one function, or of the main program."""
 
@@ -54,6 +62,7 @@ class CodeObject:
         self.num_params = num_params
         self.instructions = []            # list of (opcode, argument, line)
         self.slot_names = []              # slot number -> variable name
+        self.stops = {}                   # instruction number -> Stop
 
     def listing(self):
         """Readable version of the instructions, one per line."""
@@ -105,6 +114,7 @@ class _CodeGenerator:
     def main_program(self, statements):
         for stmt in statements:
             self._gen_statement(stmt)
+        self._add_stop(None)
         self._emit('HALT')
         return self.code
 
@@ -125,6 +135,13 @@ class _CodeGenerator:
 
     def _next_position(self):
         return len(self.code.instructions)
+
+    def _add_stop(self, line):
+        """Record that a statement starts at the next instruction."""
+        visible = {}
+        for scope in self.scopes:         # inner variables hide outer ones
+            visible.update(scope)
+        self.code.stops[self._next_position()] = Stop(line, visible)
 
     def _set_target(self, position):
         """Make the jump at `position` lead to the next instruction.
@@ -152,6 +169,7 @@ class _CodeGenerator:
 
     # ---- statements ---------------------------------------------------
     def _gen_statement(self, node):
+        self._add_stop(node.line)
         self._gen(node)
         if isinstance(node, FunctionCall):
             self._emit('POP', line=node.line)     # f(); ignores the result
