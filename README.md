@@ -8,7 +8,9 @@ Implements the three milestones from the project description:
 3. **Semantic Analysis** — symbol-table walker that checks declarations,
    scopes, and types.
 
-Valid programs are then executed by a tree-walking **interpreter**.
+Valid programs are then executed in one of two ways: by a tree-walking
+**interpreter**, or by compiling them to **bytecode** that runs on a stack-based
+**virtual machine**. The tests check that both give the same results.
 
 ---
 
@@ -20,7 +22,11 @@ compiler/
 ├── ast_nodes.py     # AST node classes
 ├── parser.py        # Milestone 2 – recursive-descent parser
 ├── semantic.py      # Milestone 3 – type / scope checker
-├── interpreter.py   # runs the checked AST
+├── interpreter.py   # runs the checked AST directly
+├── codegen.py       # compiles the checked AST to bytecode
+├── vm.py            # stack-based virtual machine that runs the bytecode
+├── runtime.py       # rules shared by the interpreter and the VM
+├── benchmark.py     # times the interpreter against the VM
 ├── main.py          # driver that runs the full pipeline
 ├── tests/
 │   ├── test_valid.lang        # exercises every feature
@@ -42,6 +48,8 @@ compiler/
 │   ├── test_function_errors.lang # every semantic error about functions
 │   ├── test_function_nested.lang # function defined inside a block
 │   ├── test_function_recursion.lang # runtime error: endless recursion
+│   ├── test_bytecode.lang    # checked against its exact bytecode
+│   ├── fuzz.py               # random programs, interpreter vs VM
 │   └── run_tests.py           # automated runner
 └── README.md
 ```
@@ -55,6 +63,12 @@ python main.py tests/test_valid.lang
 # Run a program and show only what it prints
 python main.py tests/test_print.lang --run
 
+# The same, on the bytecode VM
+python main.py tests/test_print.lang --vm
+
+# Show the bytecode without running
+python main.py tests/test_bytecode.lang --bytecode
+
 # Show the tokens without running
 python main.py tests/test_valid.lang --tokens
 
@@ -63,7 +77,22 @@ python main.py tests/test_valid.lang --ast
 
 # Run the whole automated test suite
 python tests/run_tests.py
+
+# Compare the interpreter and the VM on 1000 random programs
+python tests/fuzz.py
+
+# Time the interpreter against the VM
+python benchmark.py
 ```
+
+## Performance
+
+Measured with `benchmark.py` on Python 3.11 (Windows 11):
+
+| Program | Interpreter | VM | Speedup |
+|---|---|---|---|
+| Loop, 100,000 iterations | 0.46 s | 0.33 s | 1.4x |
+| Recursive `fib(22)` | 0.48 s | 0.13 s | 3.7x |
 
 ## Language features
 

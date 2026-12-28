@@ -12,7 +12,10 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..'))
 from lexer import Lexer, LexerError
 from parser import Parser, ParserError
 from semantic import SemanticAnalyzer, SemanticError
-from interpreter import Interpreter, RuntimeErrorInProgram
+from interpreter import Interpreter
+from codegen import compile_program
+from vm import VM
+from runtime import RuntimeErrorInProgram
 
 
 # Each entry: (filename, expected_outcome)
@@ -46,6 +49,7 @@ RUN_EXPECTATIONS = [
      [5, 120, 55, 'Hello Bob', 1, 0, 'called', 10, 7, 3, 1000], None),
     ('test_function_recursion.lang', ['start'],
      "Line 2: too many nested calls to 'forever'"),
+    ('test_bytecode.lang', ['zero', 1], None),
     ('test_run_div_zero.lang', ['before'], 'Line 4: division by zero'),
     ('test_run_no_value.lang', [], "Line 2: variable 'x' has no value yet"),
 ]
@@ -79,13 +83,53 @@ def semantic_errors(source):
     return analyzer.errors
 
 
-def run_program(source):
-    """Run a valid program; return (printed values, runtime error or None)."""
+# Bytecode expected for test_bytecode.lang (covers loops, if/else and calls)
+EXPECTED_BYTECODE = """\
+<main>:
+   0  CLEAR 0 (i)
+   1  PUSH 0
+   2  STORE 0 (i)
+   3  LOAD 0 (i)
+   4  PUSH 2
+   5  LESS
+   6  JUMP_IF_FALSE 15
+   7  LOAD 0 (i)
+   8  CALL show
+   9  POP
+  10  LOAD 0 (i)
+  11  PUSH 1
+  12  ADD
+  13  STORE 0 (i)
+  14  JUMP 3
+  15  HALT
+
+show:
+   0  LOAD 0 (n)
+   1  PUSH 0
+   2  EQUAL
+   3  JUMP_IF_FALSE 7
+   4  PUSH "zero"
+   5  PRINT
+   6  JUMP 9
+   7  LOAD 0 (n)
+   8  PRINT
+   9  PUSH 0
+  10  RETURN"""
+
+
+def run_program(source, engine):
+    """Run a valid program on the 'interpreter' or the 'vm'.
+
+    Returns (printed values, runtime error or None).
+    """
     tree = Parser(Lexer().tokenize(source)).parse()
     SemanticAnalyzer().analyze(tree)
     printed = []
     try:
-        Interpreter(output=printed.append).run(tree)
+        if engine == 'vm':
+            VM(output=printed.append).run(compile_program(tree))
+        else:
+            Interpreter(output=printed.append).run(tree)
     except RuntimeErrorInProgram as exc:
         return printed, str(exc)
     return printed, None
@@ -129,15 +173,29 @@ def main():
     for fname, expected_output, expected_error in RUN_EXPECTATIONS:
         with open(os.path.join(here, fname)) as f:
             source = f.read()
-        actual = run_program(source)
-        if actual == (expected_output, expected_error):
-            print(f"  ✓ {fname}")
-            passed += 1
-        else:
-            print(f"  ✗ {fname}")
-            print(f"      expected: {(expected_output, expected_error)}")
-            print(f"      got:      {actual}")
-            failed += 1
+        for engine in ('interpreter', 'vm'):
+            actual = run_program(source, engine)
+            if actual == (expected_output, expected_error):
+                print(f"  ✓ {fname:30s}  {engine}")
+                passed += 1
+            else:
+                print(f"  ✗ {fname:30s}  {engine}")
+                print(f"      expected: {(expected_output, expected_error)}")
+                print(f"      got:      {actual}")
+                failed += 1
+
+    print("\nBytecode:")
+    with open(os.path.join(here, 'test_bytecode.lang')) as f:
+        tree = Parser(Lexer().tokenize(f.read())).parse()
+    SemanticAnalyzer().analyze(tree)
+    actual = compile_program(tree).listing()
+    if actual == EXPECTED_BYTECODE:
+        print("  ✓ test_bytecode.lang")
+        passed += 1
+    else:
+        print("  ✗ test_bytecode.lang, got:")
+        print(actual)
+        failed += 1
 
     print("\nError messages:")
     for fname, expected in ERROR_EXPECTATIONS:

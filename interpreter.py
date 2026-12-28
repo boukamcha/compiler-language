@@ -24,13 +24,10 @@ from ast_nodes import (
     WhileStatement, FunctionDefinition, ReturnStatement, FunctionCall,
     BinaryOp, Identifier, Number, StringLiteral,
 )
+from runtime import RuntimeErrorInProgram, divide
 
 
 # ---------------------------------------------------------------------------
-class RuntimeErrorInProgram(Exception):
-    """An error in the user's program that only shows up while it runs."""
-
-
 class ReturnSignal(Exception):
     """Carries a returned value out of nested blocks to the function call."""
 
@@ -196,7 +193,7 @@ class Interpreter:
         if op == '*':
             return left * right
         if op == '/':
-            return self._divide(left, right, node.line)
+            return divide(left, right, node.line)
         if op == '>':
             return left > right
         if op == '<':
@@ -210,11 +207,3 @@ class Interpreter:
         if op == '!=':
             return left != right
         raise ValueError(f"unknown operator {op!r}")
-
-    @staticmethod
-    def _divide(left, right, line):
-        """Integer division that drops the fraction, as in C (-7 / 2 = -3)."""
-        if right == 0:
-            raise RuntimeErrorInProgram(f"Line {line}: division by zero")
-        quotient = abs(left) // abs(right)
-        return quotient if (left < 0) == (right < 0) else -quotient

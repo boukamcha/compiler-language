@@ -4,6 +4,8 @@ Compiler driver — checks a source file with all three milestones, then runs it
 Usage:
     python main.py <source-file>           # full pipeline, then run
     python main.py <source-file> --run     # program output only
+    python main.py <source-file> --vm      # same, but run on the bytecode VM
+    python main.py <source-file> --bytecode  # show bytecode, do not run
     python main.py <source-file> --tokens  # show tokens, do not run
     python main.py <source-file> --ast     # show AST, do not run
 """
@@ -12,7 +14,10 @@ import sys
 from lexer import Lexer, LexerError
 from parser import Parser, ParserError
 from semantic import SemanticAnalyzer, SemanticError
-from interpreter import Interpreter, RuntimeErrorInProgram
+from interpreter import Interpreter
+from codegen import compile_program
+from vm import VM
+from runtime import RuntimeErrorInProgram
 
 
 def compile_source(source: str, show_tokens=True, show_ast=True, show_symbols=True,
@@ -70,12 +75,17 @@ def compile_source(source: str, show_tokens=True, show_ast=True, show_symbols=Tr
     return True
 
 
-def run_source(source: str):
-    """Check and run a program, showing only its own output (or the error)."""
+def run_source(source: str, mode='--run'):
+    """Check a program, then run it or show its bytecode, and nothing else."""
     try:
         tree = Parser(Lexer().tokenize(source)).parse()
         SemanticAnalyzer().analyze(tree)
-        Interpreter().run(tree)
+        if mode == '--bytecode':
+            print(compile_program(tree).listing())
+        elif mode == '--vm':
+            VM().run(compile_program(tree))
+        else:
+            Interpreter().run(tree)
     except (LexerError, ParserError, SemanticError, RuntimeErrorInProgram) as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return False
@@ -95,8 +105,9 @@ def main():
     with open(path, encoding='utf-8') as f:
         source = f.read()
 
-    if '--run' in flags:
-        sys.exit(0 if run_source(source) else 1)
+    for mode in ('--bytecode', '--vm', '--run'):
+        if mode in flags:
+            sys.exit(0 if run_source(source, mode) else 1)
 
     print(f"\n>>> Compiling {path}\n")
     print("Source code:")
