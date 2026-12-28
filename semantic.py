@@ -10,14 +10,17 @@ Walks the AST produced by the parser and verifies that the program is
   * the value being assigned matches the variable's declared type,
   * + works for int+int and string+string, but not int+string,
   * -, *, /, and the comparison operators are only valid on integers,
-  * the two sides of a comparison have compatible types.
+  * the two sides of a comparison have compatible types,
+  * functions are called with the right number and types of arguments,
+  * every function returns a value of its declared type on every path,
+  * functions only use their own parameters and variables.
 
 It does not modify the AST; it only collects errors (and a symbol table).
 """
 
 from ast_nodes import (
     Program, Declaration, Assignment, IfStatement, PrintStatement,
-    WhileStatement,
+    WhileStatement, FunctionDefinition, ReturnStatement, FunctionCall,
     BinaryOp, Identifier, Number, StringLiteral,
 )
 
@@ -75,9 +78,22 @@ class SemanticAnalyzer:
     def __init__(self):
         self.symbols = SymbolTable()
         self.errors = []
+        self.functions = {}               # name -> FunctionDefinition
+        self.current_function = None      # None = top level of the program
 
     # ---- entry point --------------------------------------------------
     def analyze(self, program: Program):
+        # collect every function first, so that functions can be called before
+        # their definition and can call themselves or each other
+        for stmt in program.statements:
+            if isinstance(stmt, FunctionDefinition):
+                if stmt.name in self.functions:
+                    self.errors.append(
+                        f"Line {stmt.line}: function '{stmt.name}' already defined"
+                    )
+                else:
+                    self.functions[stmt.name] = stmt
+
         for stmt in program.statements:
             self._visit(stmt)
         if self.errors:
@@ -94,6 +110,79 @@ class SemanticAnalyzer:
     def _generic_visit(self, node):
         raise SemanticError(f"No visitor for node type {type(node).__name__}")
 
+    def _report_undeclared(self, node):
+        message = f"Line {node.line}: variable '{node.name}' used before declaration"
+        if self.current_function is not None:
+            message += (f" in function '{self.current_function.name}'"
+                        " (functions only see their own variables)")
+        self.errors.append(message)
+
+    # ---- functions ----------------------------------------------------
+    def _visit_FunctionDefinition(self, node: FunctionDefinition):
+        # a fresh symbol table: the function does not see outside variables
+        outer_symbols = self.symbols
+        self.symbols = SymbolTable()
+        self.current_function = node
+
+        # parameters and body share one scope, so a parameter cannot be
+        # declared again in the body
+        for statement in node.params + node.body:
+            self._visit(statement)
+        if not self._always_returns(node.body):
+            self.errors.append(
+                f"Line {node.line}: function '{node.name}' can end "
+                f"without returning a value"
+            )
+
+        self.symbols = outer_symbols
+        self.current_function = None
+
+    def _always_returns(self, statements):
+        """True if running these statements is certain to reach a return."""
+        for s in statements:
+            if isinstance(s, ReturnStatement):
+                return True
+            if (isinstance(s, IfStatement) and s.else_branch
+                    and self._always_returns(s.then_branch)
+                    and self._always_returns(s.else_branch)):
+                return True
+        # a while body may run zero times, so its returns do not count
+        return False
+
+    def _visit_ReturnStatement(self, node: ReturnStatement):
+        expr_type = self._visit(node.expression)
+        function = self.current_function
+        if function is None:
+            self.errors.append(f"Line {node.line}: 'return' outside a function")
+        elif expr_type is not None and expr_type != function.return_type:
+            self.errors.append(
+                f"Line {node.line}: function '{function.name}' must return "
+                f"{function.return_type}, not {expr_type}"
+            )
+
+    def _visit_FunctionCall(self, node: FunctionCall):
+        arg_types = [self._visit(arg) for arg in node.args]
+        function = self.functions.get(node.name)
+        if function is None:
+            self.errors.append(
+                f"Line {node.line}: function '{node.name}' is not defined"
+            )
+            return None
+
+        if len(arg_types) != len(function.params):
+            self.errors.append(
+                f"Line {node.line}: function '{node.name}' expects "
+                f"{len(function.params)} argument(s), got {len(arg_types)}"
+            )
+        else:
+            for param, arg_type in zip(function.params, arg_types):
+                if arg_type is not None and arg_type != param.var_type:
+                    self.errors.append(
+                        f"Line {node.line}: argument '{param.name}' of "
+                        f"'{node.name}' must be {param.var_type}, not {arg_type}"
+                    )
+        return function.return_type
+
     # ---- statements ---------------------------------------------------
     def _visit_Declaration(self, node: Declaration):
         try:
@@ -104,9 +193,7 @@ class SemanticAnalyzer:
     def _visit_Assignment(self, node: Assignment):
         var_type = self.symbols.lookup(node.name)
         if var_type is None:
-            self.errors.append(
-                f"Line {node.line}: variable '{node.name}' used before declaration"
-            )
+            self._report_undeclared(node)
             # still try to type the expression so we collect more errors
             self._visit(node.expression)
             return
@@ -158,9 +245,7 @@ class SemanticAnalyzer:
     def _visit_Identifier(self, node: Identifier):
         t = self.symbols.lookup(node.name)
         if t is None:
-            self.errors.append(
-                f"Line {node.line}: variable '{node.name}' used before declaration"
-            )
+            self._report_undeclared(node)
             return None
         return t
 

@@ -1,0 +1,70 @@
+int add(int a, int b) {
+    return a + b;
+}
+print add(2, 3);
+
+// recursion
+int factorial(int n) {
+    if n <= 1 then { return 1; }
+    return n * factorial(n - 1);
+}
+print factorial(5);
+
+int fib(int n) {
+    if n < 2 then { return n; } else { return fib(n - 1) + fib(n - 2); }
+}
+print fib(10);
+
+string greet(string name) {
+    return "Hello " + name;
+}
+print greet("Bob");
+
+// functions that call each other, used before they are defined
+print is_even(10);
+print is_even(7);
+int is_even(int n) {
+    if n == 0 then { return 1; }
+    return is_odd(n - 1);
+}
+int is_odd(int n) {
+    if n == 0 then { return 0; }
+    return is_even(n - 1);
+}
+
+// no parameters, called as a statement
+int hello() {
+    print "called";
+    return 0;
+}
+hello();
+
+// a function's variables are separate from the caller's
+int x;
+x = 10;
+int change(int x) {
+    x = x + 1;
+    return x;
+}
+change(x);
+print x;
+print add(add(1, 2), 4);
+
+// return leaves a loop and all of its blocks
+int first_square_above(int limit) {
+    int i;
+    i = 0;
+    while i >= 0 {
+        if i * i > limit then { return i; }
+        i = i + 1;
+    }
+    return 0;
+}
+print first_square_above(8);
+
+// fairly deep recursion
+int depth(int n) {
+    if n == 0 then { return 0; }
+    return 1 + depth(n - 1);
+}
+print depth(1000);

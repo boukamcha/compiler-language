@@ -4,11 +4,11 @@ Milestone 1 — Lexical Analyzer (Scanner)
 Reads raw source code and produces a stream of tokens.
 
 Token types:
-    KW      — keywords  (int, string, if, then, else, print, while)
+    KW      — keywords  (int, string, if, then, else, print, while, return)
     ID      — identifiers (variable names)
     NUM     — integer literals
     STR     — string literals
-    OP      — operators and punctuation (+, -, *, /, =, >, <, ==, !=, >=, <=, (, ), {, }, ;)
+    OP      — operators and punctuation (+, -, *, /, =, >, <, ==, !=, >=, <=, (, ), {, }, ;, ,)
 
 Implementation: regex-based scanning with the `re` module.
 """
@@ -57,7 +57,7 @@ class LexerError(Exception):
 class Lexer:
     """Converts a source string into a list of Tokens."""
 
-    KEYWORDS = {'int', 'string', 'if', 'then', 'else', 'print', 'while'}
+    KEYWORDS = {'int', 'string', 'if', 'then', 'else', 'print', 'while', 'return'}
 
     # Order matters: COMMENT before OP (so // beats /), longer operators
     # (==, !=, >=, <=) before single-char ones.
@@ -66,7 +66,7 @@ class Lexer:
         ('NUM',     r'\d+'),                       # integer literal
         ('STR',     r'"[^"\n]*"'),                 # string literal
         ('ID',      r'[A-Za-z_][A-Za-z0-9_]*'),    # identifier or keyword
-        ('OP',      r'==|!=|>=|<=|[+\-*/=><(){};]'),  # operators / punctuation
+        ('OP',      r'==|!=|>=|<=|[+\-*/=><(){};,]'),  # operators / punctuation
         ('NEWLINE', r'\n'),                        # newline -> track line number
         ('SKIP',    r'[ \t]+'),                    # whitespace
         ('MISMATCH', r'.'),                        # any other char -> error

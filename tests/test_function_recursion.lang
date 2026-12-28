@@ -1,0 +1,5 @@
+int forever(int n) {
+    return forever(n + 1);
+}
+print "start";
+print forever(0);

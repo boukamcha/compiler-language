@@ -32,6 +32,9 @@ EXPECTATIONS = [
     ('test_while.lang',              'success'),
     ('test_while_syntax_error.lang', 'syntax'),
     ('test_while_scope.lang',        'semantic'),
+    ('test_functions.lang',          'success'),
+    ('test_function_errors.lang',    'semantic'),
+    ('test_function_nested.lang',    'syntax'),
 ]
 
 # Each entry: (filename, printed values, runtime error message or None)
@@ -39,9 +42,41 @@ RUN_EXPECTATIONS = [
     ('test_print.lang', [5, 11, 'Hello Alice', 'big'], None),
     ('test_run.lang', [14, 20, 3, -3, 'else', 2, 1, 'equal'], None),
     ('test_while.lang', [1, 2, 3, 'never ran', 120, 11, 12, 21, 22, 1, 1], None),
+    ('test_functions.lang',
+     [5, 120, 55, 'Hello Bob', 1, 0, 'called', 10, 7, 3, 1000], None),
+    ('test_function_recursion.lang', ['start'],
+     "Line 2: too many nested calls to 'forever'"),
     ('test_run_div_zero.lang', ['before'], 'Line 4: division by zero'),
     ('test_run_no_value.lang', [], "Line 2: variable 'x' has no value yet"),
 ]
+
+# Each entry: (filename, exact semantic error messages)
+ERROR_EXPECTATIONS = [
+    ('test_function_errors.lang', [
+        "Line 35: function 'twice' already defined",
+        "Line 6: variable 'outside' used before declaration in function "
+        "'uses_outside' (functions only see their own variables)",
+        "Line 9: function 'maybe' can end without returning a value",
+        "Line 13: function 'loop' can end without returning a value",
+        "Line 18: function 'wrong_type' must return int, not string",
+        "Line 22: variable 'a' already declared in this scope",
+        "Line 30: function 'twice' expects 1 argument(s), got 2",
+        "Line 31: argument 'n' of 'twice' must be int, not string",
+        "Line 32: function 'missing' is not defined",
+        "Line 33: type mismatch — cannot assign int to string variable 's'",
+        "Line 34: 'return' outside a function",
+    ]),
+]
+
+
+def semantic_errors(source):
+    """Return the list of semantic errors in a program."""
+    analyzer = SemanticAnalyzer()
+    try:
+        analyzer.analyze(Parser(Lexer().tokenize(source)).parse())
+    except SemanticError:
+        pass
+    return analyzer.errors
 
 
 def run_program(source):
@@ -102,6 +137,19 @@ def main():
             print(f"  ✗ {fname}")
             print(f"      expected: {(expected_output, expected_error)}")
             print(f"      got:      {actual}")
+            failed += 1
+
+    print("\nError messages:")
+    for fname, expected in ERROR_EXPECTATIONS:
+        with open(os.path.join(here, fname)) as f:
+            actual = semantic_errors(f.read())
+        if actual == expected:
+            print(f"  ✓ {fname}")
+            passed += 1
+        else:
+            print(f"  ✗ {fname}")
+            print("      expected: " + "\n                ".join(expected))
+            print("      got:      " + "\n                ".join(actual))
             failed += 1
 
     print()

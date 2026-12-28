@@ -13,12 +13,15 @@ Two kinds of methods:
 Only problems that depend on runtime values are reported here:
 
   * reading a variable that has not been given a value yet,
-  * division by zero.
+  * division by zero,
+  * too many nested function calls (usually endless recursion).
 """
+
+import sys
 
 from ast_nodes import (
     Program, Declaration, Assignment, IfStatement, PrintStatement,
-    WhileStatement,
+    WhileStatement, FunctionDefinition, ReturnStatement, FunctionCall,
     BinaryOp, Identifier, Number, StringLiteral,
 )
 
@@ -26,6 +29,13 @@ from ast_nodes import (
 # ---------------------------------------------------------------------------
 class RuntimeErrorInProgram(Exception):
     """An error in the user's program that only shows up while it runs."""
+
+
+class ReturnSignal(Exception):
+    """Carries a returned value out of nested blocks to the function call."""
+
+    def __init__(self, value):
+        self.value = value
 
 
 # ---------------------------------------------------------------------------
@@ -67,14 +77,28 @@ class Environment:
 class Interpreter:
     """Executes the AST. `output` is called with each printed value."""
 
+    # Each call in the user's program uses several nested Python calls, and
+    # Python's default limit (1000) would stop recursion after about 100.
+    PYTHON_RECURSION_LIMIT = 10_000
+
     def __init__(self, output=print):
-        self.env = Environment()
+        self.env = Environment()          # variables of the running function
+        self.functions = {}               # name -> FunctionDefinition
         self.output = output
 
     # ---- entry point --------------------------------------------------
     def run(self, program: Program):
         for stmt in program.statements:
-            self._exec(stmt)
+            if isinstance(stmt, FunctionDefinition):
+                self.functions[stmt.name] = stmt
+
+        old_limit = sys.getrecursionlimit()
+        sys.setrecursionlimit(max(old_limit, self.PYTHON_RECURSION_LIMIT))
+        try:
+            for stmt in program.statements:
+                self._exec(stmt)
+        finally:
+            sys.setrecursionlimit(old_limit)
 
     # ---- dispatchers --------------------------------------------------
     def _exec(self, node):
@@ -104,6 +128,15 @@ class Interpreter:
         while self._eval(node.condition):
             self._exec_block(node.body)
 
+    def _exec_FunctionDefinition(self, node: FunctionDefinition):
+        pass                              # already registered by run()
+
+    def _exec_ReturnStatement(self, node: ReturnStatement):
+        raise ReturnSignal(self._eval(node.expression))
+
+    def _exec_FunctionCall(self, node: FunctionCall):
+        self._eval(node)                  # call as a statement: ignore the result
+
     def _exec_block(self, statements):
         """Run the statements of a { ... } block in their own scope."""
         self.env.enter_scope()
@@ -125,6 +158,31 @@ class Interpreter:
                 f"Line {node.line}: variable '{node.name}' has no value yet"
             )
         return value
+
+    def _eval_FunctionCall(self, node: FunctionCall):
+        function = self.functions[node.name]
+        try:
+            # arguments are evaluated with the caller's variables ...
+            args = [self._eval(arg) for arg in node.args]
+
+            # ... then the function runs with its own, separate variables
+            caller_env = self.env
+            self.env = Environment()
+            try:
+                for param, value in zip(function.params, args):
+                    self.env.declare(param.name)
+                    self.env.assign(param.name, value)
+                for stmt in function.body:
+                    self._exec(stmt)
+            except ReturnSignal as signal:
+                return signal.value
+            finally:
+                self.env = caller_env
+        except RecursionError:
+            # `from None` drops the thousands of lines of Python traceback
+            raise RuntimeErrorInProgram(
+                f"Line {node.line}: too many nested calls to '{node.name}'"
+            ) from None
 
     def _eval_BinaryOp(self, node: BinaryOp):
         left = self._eval(node.left)

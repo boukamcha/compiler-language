@@ -10,13 +10,18 @@ Grammar (BNF) — combines the language features described in 2.1
                 with the conditional-control example from 1.1.
 ------------------------------------------------------------------
 
-<program>      ::= <statement>*
+<program>      ::= ( <function> | <statement> )*
+
+<function>     ::= <type> <id> "(" <parameters>? ")" "{" <statement>* "}"
+<parameters>   ::= <type> <id> ( "," <type> <id> )*
 
 <statement>    ::= <declaration>
                  | <assignment>
                  | <if_statement>
                  | <print_statement>
                  | <while_statement>
+                 | <return_statement>
+                 | <call> ";"
 
 <declaration>  ::= <type> <id> ";"
 <type>         ::= "int" | "string"
@@ -30,12 +35,17 @@ Grammar (BNF) — combines the language features described in 2.1
 
 <while_statement> ::= "while" <condition> "{" <statement>* "}"
 
+<return_statement> ::= "return" <expression> ";"
+
+<call>         ::= <id> "(" ( <expression> ( "," <expression> )* )? ")"
+
 <condition>    ::= <expression> <comp_op> <expression>
 <comp_op>      ::= ">" | "<" | "==" | "!=" | ">=" | "<="
 
 <expression>   ::= <term> ( ("+" | "-") <term> )*
 <term>         ::= <factor> ( ("*" | "/") <factor> )*
 <factor>       ::= <id>
+                 | <call>
                  | <num>
                  | <string>
                  | "(" <expression> ")"
@@ -43,7 +53,7 @@ Grammar (BNF) — combines the language features described in 2.1
 
 from ast_nodes import (
     Program, Declaration, Assignment, IfStatement, PrintStatement,
-    WhileStatement,
+    WhileStatement, FunctionDefinition, ReturnStatement, FunctionCall,
     BinaryOp, Identifier, Number, StringLiteral,
 )
 
@@ -98,8 +108,59 @@ class Parser:
     def parse(self):
         statements = []
         while self.pos < len(self.tokens):
-            statements.append(self._statement())
+            if self._at_function():
+                statements.append(self._function())
+            else:
+                statements.append(self._statement())
         return Program(statements)
+
+    # ------------------------------------------------------------ functions
+    def _at_function(self):
+        """True at `type name (` — the '(' tells it apart from `type name ;`."""
+        type_tok, name_tok, paren = (self._peek(i) for i in range(3))
+        return (type_tok.type == 'KW' and type_tok.value in ('int', 'string')
+                and name_tok is not None and name_tok.type == 'ID'
+                and paren is not None and paren.type == 'OP'
+                and paren.value == '(')
+
+    def _function(self):
+        type_tok = self._advance()                    # return type
+        name_tok = self._advance()                    # function name
+        self._expect('OP', '(')
+        params = self._comma_list(self._parameter)
+        body = self._block()
+        return FunctionDefinition(type_tok.value, name_tok.value, params, body,
+                                  line=type_tok.line)
+
+    def _parameter(self):
+        tok = self._peek()
+        if tok is not None and tok.type == 'KW' and tok.value in ('int', 'string'):
+            self._advance()
+            return Declaration(tok.value, self._expect('ID').value, line=tok.line)
+        self._expect('KW', 'int or string')           # always raises
+
+    def _call(self):
+        name_tok = self._advance()                    # function name
+        self._expect('OP', '(')
+        args = self._comma_list(self._expression)
+        return FunctionCall(name_tok.value, args, line=name_tok.line)
+
+    def _comma_list(self, parse_item):
+        """Parse `item, item, ... )`, including the closing parenthesis."""
+        items = []
+        if not self._check('OP', ')'):
+            items.append(parse_item())
+            while self._check('OP', ','):
+                self._advance()
+                items.append(parse_item())
+        self._expect('OP', ')')
+        return items
+
+    def _at_call(self):
+        """True at `name (`."""
+        paren = self._peek(1)
+        return (self._check('ID') and paren is not None
+                and paren.type == 'OP' and paren.value == '(')
 
     # ----------------------------------------------------------- statements
     def _statement(self):
@@ -123,6 +184,16 @@ class Parser:
         if tok.type == 'KW' and tok.value == 'while':
             return self._while_statement()
 
+        # return-statement
+        if tok.type == 'KW' and tok.value == 'return':
+            return self._return_statement()
+
+        # function call used as a statement: f(...);
+        if self._at_call():
+            call = self._call()
+            self._expect('OP', ';')
+            return call
+
         # assignment: id = expr ;
         if tok.type == 'ID':
             return self._assignment()
@@ -135,6 +206,11 @@ class Parser:
     def _declaration(self):
         type_tok = self._advance()                    # int / string
         name_tok = self._expect('ID')
+        if self._check('OP', '('):
+            raise ParserError(
+                f"Syntax error at line {name_tok.line}, col {name_tok.column}: "
+                f"function '{name_tok.value}' cannot be defined inside a block"
+            )
         self._expect('OP', ';')
         return Declaration(type_tok.value, name_tok.value, line=type_tok.line)
 
@@ -172,6 +248,12 @@ class Parser:
             statements.append(self._statement())
         self._expect('OP', '}')
         return statements
+
+    def _return_statement(self):
+        return_tok = self._advance()                  # 'return'
+        expr = self._expression()
+        self._expect('OP', ';')
+        return ReturnStatement(expr, line=return_tok.line)
 
     def _print_statement(self):
         print_tok = self._advance()                   # 'print'
@@ -222,6 +304,9 @@ class Parser:
         if tok.type == 'STR':
             self._advance()
             return StringLiteral(tok.value, line=tok.line)
+
+        if self._at_call():
+            return self._call()
 
         if tok.type == 'ID':
             self._advance()

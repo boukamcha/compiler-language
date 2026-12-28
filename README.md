@@ -38,6 +38,10 @@ compiler/
 │   ├── test_while.lang       # counting, factorial, nested loops, scope
 │   ├── test_while_syntax_error.lang # loop without a condition
 │   ├── test_while_scope.lang # loop variable used after the loop
+│   ├── test_functions.lang   # calls, recursion, separate variables
+│   ├── test_function_errors.lang # every semantic error about functions
+│   ├── test_function_nested.lang # function defined inside a block
+│   ├── test_function_recursion.lang # runtime error: endless recursion
 │   └── run_tests.py           # automated runner
 └── README.md
 ```
@@ -70,16 +74,21 @@ python tests/run_tests.py
 - **Conditionals** — `if x > 10 then { ... } else { ... }`
 - **Comparisons** — `>`, `<`, `==`, `!=`, `>=`, `<=`
 - **Loops** — `while x <= 10 { ... }`
+- **Functions** — `int add(int a, int b) { return a + b; }`, called with `add(1, 2)`; recursion works
 - **Print** — `print x + 1;`, `print "hello";`
 - **Comments** — `// rest of line`
 
 ## Grammar
 
 ```
-<program>      ::= <statement>*
+<program>      ::= ( <function> | <statement> )*
+
+<function>     ::= <type> <id> "(" <parameters>? ")" "{" <statement>* "}"
+<parameters>   ::= <type> <id> ( "," <type> <id> )*
 
 <statement>    ::= <declaration> | <assignment> | <if_statement>
                  | <print_statement> | <while_statement>
+                 | <return_statement> | <call> ";"
 <declaration>  ::= <type> <id> ";"
 <type>         ::= "int" | "string"
 <assignment>   ::= <id> "=" <expression> ";"
@@ -87,18 +96,22 @@ python tests/run_tests.py
                    ( "else" "{" <statement>* "}" )?
 <print_statement> ::= "print" <expression> ";"
 <while_statement> ::= "while" <condition> "{" <statement>* "}"
+<return_statement> ::= "return" <expression> ";"
+<call>         ::= <id> "(" ( <expression> ( "," <expression> )* )? ")"
 
 <condition>    ::= <expression> <comp_op> <expression>
 <comp_op>      ::= ">" | "<" | "==" | "!=" | ">=" | "<="
 
 <expression>   ::= <term>   ( ("+" | "-") <term>   )*
 <term>         ::= <factor> ( ("*" | "/") <factor> )*
-<factor>       ::= <id> | <num> | <string> | "(" <expression> ")"
+<factor>       ::= <id> | <call> | <num> | <string> | "(" <expression> ")"
 ```
 
 ## Notes
 
 * Integer division drops the fraction: `7 / 2` is `3`, `(0 - 7) / 2` is `-3`.
+* Functions only see their own parameters and variables, and must return a
+  value on every path. They can be called before they are defined.
 * Division by zero and reading a variable before it has a value stop the
   program with a runtime error that gives the line number.
 * Pure Python 3 — no external dependencies.

@@ -1,0 +1,35 @@
+int outside;
+outside = 1;
+
+// cannot see variables declared outside
+int uses_outside() {
+    return outside;
+}
+
+int maybe(int n) {
+    if n > 0 then { return 1; }
+}
+
+int loop(int n) {
+    while n > 0 { return 1; }
+}
+
+int wrong_type() {
+    return "text";
+}
+
+int repeated(int a) {
+    int a;
+    return a;
+}
+
+int twice(int n) { return n * 2; }
+
+string s;
+
+twice(1, 2);
+twice("a");
+missing(1);
+s = twice(1);
+return 1;
+int twice(int n) { return n; }
